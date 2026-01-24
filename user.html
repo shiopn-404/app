@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>টাস্ক সিস্টেম - টাকা আয় করুন</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js"></script>
+    <script src="firebase-config.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #6C63FF;
+            --secondary: #FF6584;
+            --success: #4CAF50;
+            --dark: #0F172A;
+            --light: #F8FAFC;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0F172A, #1E293B);
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            min-height: 100vh;
+        }
+        .container { max-width: 400px; margin: auto; padding: 10px; }
+        .header {
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        .user-card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .avatar {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        .balance-card {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        .balance-card h2 { font-size: 36px; margin: 10px 0; }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .stat-box {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .task-card {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            margin: 5px 0;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--dark);
+            display: flex;
+            padding: 10px;
+            justify-content: space-around;
+            max-width: 400px;
+            margin: auto;
+        }
+        .nav-item {
+            color: white;
+            text-align: center;
+            padding: 10px;
+            cursor: pointer;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: var(--dark);
+            padding: 20px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 400px;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>টাস্ক সিস্টেম</h1>
+            <p>বিজ্ঞাপন দেখে টাকা আয় করুন</p>
+        </div>
+
+        <!-- User Profile -->
+        <div class="user-card">
+            <div class="avatar" id="userAvatar">U</div>
+            <div>
+                <h3 id="userName">ইউজার</h3>
+                <p>আইডি: <span id="userId">---</span></p>
+                <p>রেফারেল কোড: <b id="refCode">---</b></p>
+            </div>
+        </div>
+
+        <!-- Balance -->
+        <div class="balance-card">
+            <p>মোট ব্যালেন্স</p>
+            <h2 id="balance">0৳</h2>
+            <button class="btn btn-success" onclick="openWithdraw()">উত্তোলন করুন</button>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-box">
+                <p>দেখা বিজ্ঞাপন</p>
+                <h3 id="adsWatched">0</h3>
+            </div>
+            <div class="stat-box">
+                <p>আমন্ত্রিত</p>
+                <h3 id="referrals">0</h3>
+            </div>
+            <div class="stat-box">
+                <p>টাস্ক সম্পন্ন</p>
+                <h3 id="tasksCompleted">0</h3>
+            </div>
+        </div>
+
+        <!-- Tasks -->
+        <div id="tasksContainer">
+            <h3 style="margin-bottom: 10px;">টাস্ক সমূহ</h3>
+            <!-- Tasks will be loaded here -->
+        </div>
+
+        <!-- Action Buttons -->
+        <button class="btn btn-primary" onclick="watchAd()">
+            <i class="fas fa-play"></i> বিজ্ঞাপন দেখুন (2৳)
+        </button>
+        
+        <button class="btn btn-success" onclick="openReferral()">
+            <i class="fas fa-users"></i> বন্ধুকে আমন্ত্রণ করুন
+        </button>
+    </div>
+
+    <!-- Withdraw Modal -->
+    <div class="modal" id="withdrawModal">
+        <div class="modal-content">
+            <h3>টাকা উত্তোলন</h3>
+            <input type="number" id="withdrawAmount" placeholder="টাকার পরিমাণ" min="20">
+            <select id="paymentMethod">
+                <option value="bkash">bKash</option>
+                <option value="nagad">Nagad</option>
+                <option value="rocket">Rocket</option>
+            </select>
+            <input type="text" id="phoneNumber" placeholder="মোবাইল নম্বর">
+            <button class="btn btn-primary" onclick="submitWithdraw()">জমা দিন</button>
+            <button class="btn" onclick="closeModal('withdrawModal')">বন্ধ করুন</button>
+        </div>
+    </div>
+
+    <!-- Referral Modal -->
+    <div class="modal" id="referralModal">
+        <div class="modal-content">
+            <h3>বন্ধুকে আমন্ত্রণ করুন</h3>
+            <p>আপনার রেফারেল লিঙ্কঃ</p>
+            <input type="text" id="referralLink" readonly>
+            <button class="btn btn-primary" onclick="copyReferralLink()">লিঙ্ক কপি করুন</button>
+            <button class="btn" onclick="closeModal('referralModal')">বন্ধ করুন</button>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+        <div class="nav-item" onclick="showSection('home')">
+            <i class="fas fa-home"></i><br>হোম
+        </div>
+        <div class="nav-item" onclick="showSection('tasks')">
+            <i class="fas fa-tasks"></i><br>টাস্ক
+        </div>
+        <div class="nav-item" onclick="openReferral()">
+            <i class="fas fa-user-plus"></i><br>রেফার
+        </div>
+        <div class="nav-item" onclick="showSection('history')">
+            <i class="fas fa-history"></i><br>হিস্টোরি
+        </div>
+    </div>
+
+    <script>
+        // Telegram Web App
+        const tg = window.Telegram?.WebApp;
+        const user = tg?.initDataUnsafe?.user;
+        
+        let userData = {};
+        let tasks = [];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (user) {
+                await initializeUser();
+                loadTasks();
+                updateUI();
+            } else {
+                alert('টেলিগ্রাম অ্যাপ থেকে ওপেন করুন');
+            }
+        });
+
+        // Initialize User
+        async function initializeUser() {
+            const userId = user.id.toString();
+            const userRef = database.ref('users/' + userId);
+            
+            const snapshot = await userRef.once('value');
+            
+            if (!snapshot.exists()) {
+                // Create new user
+                userData = {
+                    id: userId,
+                    username: user.username || 'user_' + userId,
+                    firstName: user.first_name || '',
+                    lastName: user.last_name || '',
+                    balance: 0,
+                    refCode: generateRefCode(),
+                    watchedAds: 0,
+                    referrals: 0,
+                    tasksCompleted: 0,
+                    totalEarned: 0,
+                    joinDate: new Date().toISOString()
+                };
+                await userRef.set(userData);
+            } else {
+                userData = snapshot.val();
+            }
+            
+            // Update UI
+            document.getElementById('userAvatar').textContent = userData.username?.charAt(0) || 'U';
+            document.getElementById('userName').textContent = userData.username || 'ইউজার';
+            document.getElementById('userId').textContent = userId;
+            document.getElementById('refCode').textContent = userData.refCode;
+            
+            // Check referral from URL
+            checkReferral(userId);
+        }
+
+        // Check Referral
+        function checkReferral(userId) {
+            const urlParams = new URLSearchParams(window.location.search);
+            const refCodeFromUrl = urlParams.get('ref');
+            
+            if (refCodeFromUrl && !userData.referredBy && refCodeFromUrl !== userData.refCode) {
+                const referrerExists = true; // We'll check from database
+                if (referrerExists) {
+                    applyReferral(refCodeFromUrl);
+                }
+            }
+        }
+
+        // Apply Referral
+        function applyReferral(referrerCode) {
+            userData.referredBy = referrerCode;
+            userData.balance += 5; // 5৳ bonus
+            updateUserInDB();
+            alert('রেফারেল বোনাস পেয়েছেন! 5৳ যোগ হয়েছে।');
+        }
+
+        // Generate Referral Code
+        function generateRefCode() {
+            return 'REF' + Math.random().toString(36).substr(2, 6).toUpperCase();
+        }
+
+        // Load Tasks
+        function loadTasks() {
+            database.ref('tasks').on('value', snapshot => {
+                const container = document.getElementById('tasksContainer');
+                container.innerHTML = '<h3 style="margin-bottom: 10px;">টাস্ক সমূহ</h3>';
+                
+                snapshot.forEach(child => {
+                    const task = child.val();
+                    if (task.status === 'active') {
+                        const taskDiv = document.createElement('div');
+                        taskDiv.className = 'task-card';
+                        taskDiv.innerHTML = `
+                            <h4>${task.title}</h4>
+                            <p>${task.description}</p>
+                            <p>রিওয়ার্ড: <b>${task.reward}৳</b></p>
+                            <button class="btn btn-primary" onclick="completeTask('${child.key}', ${task.reward})">
+                                সম্পূর্ণ করুন
+                            </button>
+                        `;
+                        container.appendChild(taskDiv);
+                    }
+                });
+            });
+        }
+
+        // Complete Task
+        function completeTask(taskId, reward) {
+            userData.balance += reward;
+            userData.tasksCompleted += 1;
+            updateUserInDB();
+            updateUI();
+            alert(`${reward}৳ যোগ হয়েছে!`);
+        }
+
+        // Watch Ad
+        function watchAd() {
+            userData.balance += 2;
+            userData.watchedAds += 1;
+            updateUserInDB();
+            updateUI();
+            alert('বিজ্ঞাপন দেখা সম্পন্ন! 2৳ যোগ হয়েছে।');
+        }
+
+        // Update UI
+        function updateUI() {
+            document.getElementById('balance').textContent = (userData.balance || 0) + '৳';
+            document.getElementById('adsWatched').textContent = userData.watchedAds || 0;
+            document.getElementById('referrals').textContent = userData.referrals || 0;
+            document.getElementById('tasksCompleted').textContent = userData.tasksCompleted || 0;
+        }
+
+        // Update User in Database
+        function updateUserInDB() {
+            const userId = user.id.toString();
+            database.ref('users/' + userId).set(userData);
+        }
+
+        // Open Withdraw Modal
+        function openWithdraw() {
+            document.getElementById('withdrawModal').style.display = 'flex';
+        }
+
+        // Submit Withdraw
+        function submitWithdraw() {
+            const amount = parseInt(document.getElementById('withdrawAmount').value);
+            const method = document.getElementById('paymentMethod').value;
+            const phone = document.getElementById('phoneNumber').value;
+            
+            if (!amount || amount < 20) {
+                alert('ন্যূনতম 20৳ উত্তোলন করুন');
+                return;
+            }
+            
+            if (amount > (userData.balance || 0)) {
+                alert('পর্যাপ্ত ব্যালেন্স নেই');
+                return;
+            }
+            
+            if (!phone || !/^01[3-9]\d{8}$/.test(phone)) {
+                alert('সঠিক মোবাইল নম্বর দিন');
+                return;
+            }
+            
+            const userId = user.id.toString();
+            
+            // Create withdrawal request
+            database.ref('withdrawals').push({
+                userId: userId,
+                username: userData.username,
+                amount: amount,
+                method: method,
+                phone: phone,
+                status: 'pending',
+                date: new Date().toISOString()
+            });
+            
+            // Deduct balance
+            userData.balance -= amount;
+            updateUserInDB();
+            
+            alert('উত্তোলন রিকুয়েস্ট জমা হয়েছে! 24-48 ঘন্টার মধ্যে পেমেন্ট হবে।');
+            closeModal('withdrawModal');
+            updateUI();
+        }
+
+        // Open Referral Modal
+        function openReferral() {
+            document.getElementById('referralLink').value = 
+                window.location.origin + window.location.pathname + '?ref=' + userData.refCode;
+            document.getElementById('referralModal').style.display = 'flex';
+        }
+
+        // Copy Referral Link
+        function copyReferralLink() {
+            const link = document.getElementById('referralLink');
+            link.select();
+            document.execCommand('copy');
+            alert('লিঙ্ক কপি হয়েছে!');
+        }
+
+        // Close Modal
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        // Show Section
+        function showSection(section) {
+            alert(section + ' section');
+        }
+    </script>
+</body>
+</html>
